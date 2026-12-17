@@ -460,7 +460,9 @@ func TestStepBrokenCaskNeedsReinstall(t *testing.T) {
 	f := caskStepFixture(t, srv.URL)
 	f.step(t, config.UpdateAuto)
 	f.at(48)
-	if err := os.WriteFile(f.brew, []byte("#!/bin/sh\n/bin/rm -f "+fmt.Sprintf("%q", f.stable)+"\n/bin/sleep 30\n"), 0o755); err != nil {
+	// exec makes the shell become the sleep, so the stop signal cannot leave
+	// an orphaned sleep holding the output pipe for the 30 s grace period.
+	if err := os.WriteFile(f.brew, []byte("#!/bin/sh\n/bin/rm -f "+fmt.Sprintf("%q", f.stable)+"\nexec /bin/sleep 30\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	// Stop the run once the stable binary is gone rather than after a fixed
