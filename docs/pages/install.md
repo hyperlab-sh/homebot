@@ -71,6 +71,9 @@ latest:
 curl -fsSL https://homebot.sh/install | bash -s -- --persona ID --name NAME
 ```
 
+On an Intel Mac without Homebrew, the front door stops and prints what to do,
+because Homebrew's installer no longer supports Intel Macs.
+
 What it does, step by step, is on the [docs home page](/). Read the script at
 [homebot.sh/install](https://homebot.sh/install) before piping it to a shell.
 You can skip Homebrew and the rest and use the release installer below, then
