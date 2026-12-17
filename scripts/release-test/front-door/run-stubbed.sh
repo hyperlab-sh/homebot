@@ -441,6 +441,8 @@ t_intel_mac_without_homebrew_stops() {
   rc_is 1
   out_has 'no longer supports Intel Macs'
   out_has 'By hand:'
+  out_has 'With MacPorts \(https://www.macports.org\):'
+  out_has 'sudo port install git gitleaks'
   out_has 'git-scm.com/downloads/mac'
   out_has 'gitleaks/gitleaks/releases'
   out_has 'Install the release: https://github.com/hyperlab-sh/homebot/releases/latest'
@@ -456,11 +458,32 @@ t_intel_mac_no_terminal_prints_manual_without_homebrew() {
   play --no-tty -- --no-setup
   rc_is 1
   out_has 'nothing was changed'
+  out_has 'no longer supports Intel Macs'
   out_has 'By hand:'
-  out_has 'git-scm.com/downloads/mac'
-  out_has 'gitleaks/gitleaks/releases'
+  out_has 'With MacPorts \(https://www.macports.org\):'
+  out_has 'sudo port install git gitleaks'
   out_has 'Install the release: https://github.com/hyperlab-sh/homebot/releases/latest'
+  # no plan and no retry: --yes would only stop at the same warning
+  out_lacks 'It would:'
+  out_lacks 'bash -s -- --yes'
   out_lacks 'Install Homebrew from'
+  nothing_changed
+}
+
+t_intel_mac_no_terminal_with_homebrew_keeps_the_plan() {
+  fresh
+  macos
+  env_set STUB_ARCH=x86_64
+  rm -rf "${LIN:?}/bin"
+  have_brew /usr/local path
+  play --no-tty -- --no-setup
+  rc_is 1
+  out_has 'nothing was changed'
+  out_has 'It would:'
+  out_has 'Install Homebrew from'
+  out_has 'brew install git age gitleaks'
+  out_has 'bash -s -- --yes'
+  out_lacks 'no longer supports Intel Macs'
   nothing_changed
 }
 
