@@ -171,8 +171,25 @@ print_plan() {
 	EOF
 }
 
+# print_manual: what to do when this script stops. On an Intel Mac with no
+# Homebrew (its installer refuses those) the steps skip Homebrew: git and
+# gitleaks from MacPorts or their own sites, the release, then PATH.
 print_manual() {
   setup_command
+  if intel_mac_without_brew; then
+    cat <<-EOF
+	By hand:
+	  1. Install git 2.40 or newer and gitleaks. With MacPorts (https://www.macports.org):
+	     sudo port install git gitleaks
+	     Or get them from https://git-scm.com/downloads/mac and
+	     https://github.com/gitleaks/gitleaks/releases, and put both on your PATH.
+	  2. Install the release: $REPO_WEB/releases/latest
+	     (download install.sh and checksums.txt, check install.sh's sha256 in
+	     checksums.txt, then run: sh install.sh)
+	  3. Put ~/.local/bin on your PATH, then run: homebot ${SETUP_CMD[*]}
+	EOF
+    return 0
+  fi
   cat <<-EOF
 	By hand:
 	  1. Install Homebrew from https://brew.sh, then run the "Next steps" it prints
@@ -316,6 +333,13 @@ no_terminal() {
   if [ -n "$NAME" ]; then retry="$retry --name=$NAME"; fi
   say "There is no terminal to ask questions on, and no --yes, so nothing was changed."
   say ""
+  if intel_mac_without_brew; then
+    # --yes cannot help here: Homebrew's installer refuses this machine.
+    warn "Homebrew's installer no longer supports Intel Macs, so it cannot be installed here."
+    say ""
+    print_manual
+    exit 1
+  fi
   print_plan
   say ""
   print_manual
@@ -346,6 +370,12 @@ find_brew() {
     fi
   done
   return 1
+}
+
+# intel_mac_without_brew: macOS on x86_64 with no Homebrew found. find_brew
+# only sets BREW and BREW_ON_PATH; nothing on the machine changes.
+intel_mac_without_brew() {
+  [ "$OS" = macOS ] && [ "$(uname -m)" = x86_64 ] && ! find_brew
 }
 
 # choose_rc: sets RC_FILE and RC_SUFFIX the way Homebrew's own installer does
