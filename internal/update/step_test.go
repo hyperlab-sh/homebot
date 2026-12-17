@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hyperlab-sh/homebot/internal/app"
 	"github.com/hyperlab-sh/homebot/internal/config"
 	"github.com/hyperlab-sh/homebot/internal/state"
 	"github.com/hyperlab-sh/homebot/internal/testutil"
@@ -429,15 +430,47 @@ func TestStepDeadlineRecordsTimeoutWithoutBreakingInstall(t *testing.T) {
 	}
 }
 
+// cancelWhenGone returns c with a parent context cancelled once file no
+// longer exists: the run is stopped because the broken cask removed the
+// stable binary, not after a fixed time a slow machine can use up before rm
+// has run. If the file never disappears, the poller cancels after 10 s
+// anyway, so the test fails instead of hanging. It is the step_test
+// counterpart of cancelOnFile in internal/proc/proc_test.go.
+func cancelWhenGone(t *testing.T, c *app.Context, file string) *app.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() {
+		defer cancel()
+		for start := time.Now(); time.Since(start) < 10*time.Second; time.Sleep(5 * time.Millisecond) {
+			select {
+			case <-ctx.Done():
+				return
+			default:
+			}
+			if _, err := os.Stat(file); err != nil && os.IsNotExist(err) {
+				return
+			}
+		}
+	}()
+	return c.WithContext(ctx)
+}
+
 func TestStepBrokenCaskNeedsReinstall(t *testing.T) {
 	srv, _ := stepServer(t, func(int) (int, string) { return 302, "0.1.1" })
 	f := caskStepFixture(t, srv.URL)
 	f.step(t, config.UpdateAuto)
 	f.at(48)
-	if err := os.WriteFile(f.brew, []byte("#!/bin/sh\n/bin/rm -f "+fmt.Sprintf("%q", f.stable)+"\n/bin/sleep 30\n"), 0o755); err != nil {
+	// exec makes the shell become the sleep, so the stop signal cannot leave
+	// an orphaned sleep holding the output pipe for the 30 s grace period.
+	if err := os.WriteFile(f.brew, []byte("#!/bin/sh\n/bin/rm -f "+fmt.Sprintf("%q", f.stable)+"\nexec /bin/sleep 30\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	out, err := Step(f.box.Ctx, Build{Version: "0.1.0", Channel: "release"}, nil, config.UpdateAuto, 200*time.Millisecond)
+	// Stop the run once the stable binary is gone rather than after a fixed
+	// 200 ms a slow machine can use up before rm even runs; Step keeps its
+	// own 10 s limit so the test fails rather than hangs if it never
+	// disappears.
+	c := cancelWhenGone(t, f.box.Ctx, f.stable)
+	out, err := Step(c, Build{Version: "0.1.0", Channel: "release"}, nil, config.UpdateAuto, 10*time.Second)
 	if err != nil || out.BrokenCommand != "brew reinstall --cask hyperlab-sh/tap/homebot" {
 		t.Errorf("broken cask outcome = %+v, %v", out, err)
 	}
