@@ -171,8 +171,25 @@ print_plan() {
 	EOF
 }
 
+# print_manual: what to do when this script stops. On an Intel Mac with no
+# Homebrew (its installer refuses those) the steps skip Homebrew: git and
+# gitleaks from their own sites, the release, then PATH. find_brew is this
+# script's own check and only sets BREW (nothing on the machine changes).
 print_manual() {
   setup_command
+  if [ "$OS" = macOS ] && [ "$(uname -m)" = x86_64 ] && ! find_brew; then
+    cat <<-EOF
+	By hand:
+	  1. Install git 2.40 or newer (https://git-scm.com/downloads/mac) and
+	     gitleaks (https://github.com/gitleaks/gitleaks/releases), and put both
+	     on your PATH.
+	  2. Install the release: $REPO_WEB/releases/latest
+	     (download install.sh and checksums.txt, check install.sh's sha256 in
+	     checksums.txt, then run: sh install.sh)
+	  3. Put ~/.local/bin on your PATH, then run: homebot ${SETUP_CMD[*]}
+	EOF
+    return 0
+  fi
   cat <<-EOF
 	By hand:
 	  1. Install Homebrew from https://brew.sh, then run the "Next steps" it prints

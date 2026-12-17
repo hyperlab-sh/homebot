@@ -441,7 +441,49 @@ t_intel_mac_without_homebrew_stops() {
   rc_is 1
   out_has 'no longer supports Intel Macs'
   out_has 'By hand:'
+  out_has 'git-scm.com/downloads/mac'
+  out_has 'gitleaks/gitleaks/releases'
+  out_has 'Install the release: https://github.com/hyperlab-sh/homebot/releases/latest'
+  out_lacks 'Install Homebrew from'
+  out_lacks 'brew install'
   log_lacks 'raw.githubusercontent|installer'
+}
+
+t_intel_mac_no_terminal_prints_manual_without_homebrew() {
+  fresh
+  macos
+  env_set STUB_ARCH=x86_64
+  play --no-tty -- --no-setup
+  rc_is 1
+  out_has 'nothing was changed'
+  out_has 'By hand:'
+  out_has 'git-scm.com/downloads/mac'
+  out_has 'gitleaks/gitleaks/releases'
+  out_has 'Install the release: https://github.com/hyperlab-sh/homebot/releases/latest'
+  out_lacks 'Install Homebrew from'
+  nothing_changed
+}
+
+t_apple_silicon_without_homebrew_keeps_the_homebrew_manual() {
+  fresh
+  macos
+  play --no-tty -- --no-setup
+  rc_is 1
+  out_has 'By hand:'
+  out_has 'Install Homebrew from'
+  out_has 'brew install git age gitleaks'
+  nothing_changed
+}
+
+t_linux_without_homebrew_keeps_the_homebrew_manual() {
+  fresh
+  have_git
+  play --no-tty -- --no-setup
+  rc_is 1
+  out_has 'By hand:'
+  out_has 'Install Homebrew from'
+  out_has 'brew install git age gitleaks'
+  nothing_changed
 }
 
 t_intel_mac_with_homebrew_goes_on() {
