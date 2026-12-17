@@ -61,8 +61,8 @@ The front door installs the latest release with the release installer below,
 after installing Homebrew and the tools homebot needs, each with your OK, and
 then starts `homebot setup`. Before it changes anything it downloads the
 release's `install.sh` and `checksums.txt` from GitHub and checks the script's
-sha256 against the checksums; with no release yet, or a mismatch, it stops and
-changes nothing. It needs `bash` and is the only installer that takes
+sha256 against the checksums; if a download fails or they do not match, it
+stops and changes nothing. It needs `bash` and is the only installer that takes
 `--persona ID` and `--name NAME`, so you can pick the robot and the command
 name up front, and `--version vX.Y.Z` installs that release instead of the
 latest:
@@ -70,6 +70,9 @@ latest:
 ```sh
 curl -fsSL https://homebot.sh/install | bash -s -- --persona ID --name NAME
 ```
+
+On an Intel Mac without Homebrew, the front door stops and prints what to do,
+because Homebrew's installer no longer supports Intel Macs.
 
 What it does, step by step, is on the [docs home page](/). Read the script at
 [homebot.sh/install](https://homebot.sh/install) before piping it to a shell.

@@ -128,17 +128,16 @@ lists the message IDs whose persona lines need three to five variants.
 
 ## Release checks
 
-Nothing is released yet; these checks build throwaway snapshots and never
-publish. `scripts/release-test.sh --context NAME MODE` runs a mode from
+These checks build throwaway snapshots and never publish.
+`scripts/release-test.sh --context NAME MODE` runs a mode from
 `scripts/release-test/modes/` in a Docker container on the host that context
 names. `all` runs every mode except `cosign-matrix`, `packages` and
 `brew-linux`. `packages` installs, upgrades and removes the `.deb` and `.rpm`
 snapshots in fresh Debian, Ubuntu and Fedora containers; `brew-linux` installs
 the generated cask with Linux Homebrew. Both need `--siblings` and the network,
-so they run by name. The macOS cask and install-script checks run in the
-manual `release-check` workflow on GitHub's macOS runners. CI's
-`release-config` job runs `goreleaser check` and actionlint on every push and
-pull request.
+so they run by name. The macOS cask and install-script checks run in the manual
+`release-check` workflow on GitHub's macOS runners. CI's `release-config` job
+runs `goreleaser check` and actionlint on every push and pull request.
 
 ## The site branch
 

@@ -62,8 +62,8 @@ PATH=/usr/bin:/bin:/home/me/.local/bin
 0 * * * * /home/me/.local/bin/zork tidy
 </code></pre>
 
-The <code data-hb-keep>homebot</code> command itself is at `~/.local/bin/homebot` only when the front
-door built it. With Homebrew it is in Homebrew's `bin` directory
+The <code data-hb-keep>homebot</code> command itself is at `~/.local/bin/homebot` when the front
+door or the release installer installed it. With Homebrew it is in Homebrew's `bin` directory
 (`/opt/homebrew/bin/homebot` on Apple silicon macOS; check `brew --prefix`), so
 use that path when you want the plain command in cron.
 
