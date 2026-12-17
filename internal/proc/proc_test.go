@@ -92,11 +92,22 @@ func readPid(t *testing.T, file string) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
-	if err != nil {
-		t.Fatal(err)
+	pid, ok := parsePid(data)
+	if !ok {
+		t.Fatalf("%s holds %q, want a pid", file, data)
 	}
 	return pid
+}
+
+// parsePid reports whether data holds a complete pid: an integer on a line
+// of its own, as one echo writes it. A file the writer has created but not
+// filled in yet does not count.
+func parsePid(data []byte) (pid int, ok bool) {
+	if len(data) == 0 || data[len(data)-1] != '\n' {
+		return 0, false
+	}
+	pid, err := strconv.Atoi(string(data[:len(data)-1]))
+	return pid, err == nil
 }
 
 // gone waits until no process answers kill(target, 0): a pid, or a negative
@@ -117,22 +128,28 @@ func gone(t *testing.T, target int) {
 func killAtCleanup(t *testing.T, file string) {
 	t.Cleanup(func() {
 		if data, err := os.ReadFile(file); err == nil {
-			if pid, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil {
+			if pid, ok := parsePid(data); ok {
 				_ = syscall.Kill(pid, syscall.SIGKILL)
 			}
 		}
 	})
 }
 
-// cancelOnFile returns a Context that is cancelled once file exists.
+// cancelOnFile returns a Context that is cancelled once file holds a
+// complete pid: a newline-terminated integer, so the process is not killed
+// between the writer creating the file and filling it in. If no pid shows
+// up within the polling limit, it cancels anyway, so the test fails
+// instead of hanging.
 func cancelOnFile(t *testing.T, c *app.Context, file string) *app.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go func() {
 		defer cancel()
 		for range 250 {
-			if _, err := os.Stat(file); err == nil {
-				return
+			if data, err := os.ReadFile(file); err == nil {
+				if _, ok := parsePid(data); ok {
+					return
+				}
 			}
 			time.Sleep(20 * time.Millisecond)
 		}
