@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hyperlab-sh/homebot/internal/app"
 	"github.com/hyperlab-sh/homebot/internal/config"
 	"github.com/hyperlab-sh/homebot/internal/state"
 	"github.com/hyperlab-sh/homebot/internal/testutil"
@@ -429,6 +430,53 @@ func TestStepDeadlineRecordsTimeoutWithoutBreakingInstall(t *testing.T) {
 	}
 }
 
+// goneDeadlineContext ends with context.DeadlineExceeded once closed. A
+// plain context.WithCancel parent would report context.Canceled, which Step
+// would not treat as its deadline expiring.
+type goneDeadlineContext struct {
+	done chan struct{}
+	once sync.Once
+}
+
+func (g *goneDeadlineContext) Deadline() (time.Time, bool) { return time.Time{}, false }
+func (g *goneDeadlineContext) Done() <-chan struct{}       { return g.done }
+func (g *goneDeadlineContext) Err() error {
+	select {
+	case <-g.done:
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
+}
+func (g *goneDeadlineContext) Value(key any) any { return nil }
+func (g *goneDeadlineContext) end()              { g.once.Do(func() { close(g.done) }) }
+
+// deadlineWhenGone returns c with a parent context that ends with
+// context.DeadlineExceeded once file no longer exists, so the run's deadline
+// expires because the broken cask removed the binary rather than because a
+// fixed wall-clock time passed on a slow machine. If the file never goes
+// away, the poller gives up and ends the context anyway, so the test fails
+// instead of hanging. It is the step_test counterpart of cancelOnFile in
+// internal/proc/proc_test.go.
+func deadlineWhenGone(t *testing.T, c *app.Context, file string) *app.Context {
+	g := &goneDeadlineContext{done: make(chan struct{})}
+	t.Cleanup(g.end)
+	go func() {
+		defer g.end()
+		for start := time.Now(); time.Since(start) < 10*time.Second; time.Sleep(5 * time.Millisecond) {
+			select {
+			case <-g.done:
+				return
+			default:
+			}
+			if _, err := os.Stat(file); err != nil && os.IsNotExist(err) {
+				return
+			}
+		}
+	}()
+	return c.WithContext(g)
+}
+
 func TestStepBrokenCaskNeedsReinstall(t *testing.T) {
 	srv, _ := stepServer(t, func(int) (int, string) { return 302, "0.1.1" })
 	f := caskStepFixture(t, srv.URL)
@@ -437,7 +485,13 @@ func TestStepBrokenCaskNeedsReinstall(t *testing.T) {
 	if err := os.WriteFile(f.brew, []byte("#!/bin/sh\n/bin/rm -f "+fmt.Sprintf("%q", f.stable)+"\n/bin/sleep 30\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	out, err := Step(f.box.Ctx, Build{Version: "0.1.0", Channel: "release"}, nil, config.UpdateAuto, 200*time.Millisecond)
+	// The deadline must expire because the broken cask removed the stable
+	// binary, not because a fixed 200 ms elapsed on a slow machine before rm
+	// could run. So the parent context ends with DeadlineExceeded once the
+	// binary is gone, and Step's own 10 s limit makes the test fail rather
+	// than hang if the file never disappears.
+	c := deadlineWhenGone(t, f.box.Ctx, f.stable)
+	out, err := Step(c, Build{Version: "0.1.0", Channel: "release"}, nil, config.UpdateAuto, 10*time.Second)
 	if err != nil || out.BrokenCommand != "brew reinstall --cask hyperlab-sh/tap/homebot" {
 		t.Errorf("broken cask outcome = %+v, %v", out, err)
 	}
