@@ -5,11 +5,6 @@ description: "A home-repo bot: it turns a fresh machine into yours and keeps it 
 
 # homebot
 
-::: callout info "No release yet"
-There are no packages yet, and the install script installs releases only: until
-the first one is published it says so and changes nothing.
-:::
-
 One git repo, your home repo, holds everything that makes a machine yours:
 dotfiles, secrets, install lists, fonts, notes. **homebot** links it into
 `$HOME`, installs what the profile lists, and keeps nudging, gently and in one
@@ -33,7 +28,7 @@ it installs Homebrew, runs anything with `sudo`, or edits your shell's startup
 files, and it ends by listing what it installed or edited. First, before it
 changes anything, it downloads the latest release's `install.sh` and
 `checksums.txt` from GitHub and checks the script's sha256 against the
-checksums; with no release yet, or a script that does not match, it stops there.
+checksums; if a download fails or the script does not match, it stops there.
 Then it:
 
 - finds [Homebrew](https://brew.sh), or installs it with your OK, using Homebrew's own installer;
